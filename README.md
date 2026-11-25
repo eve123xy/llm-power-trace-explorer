@@ -6,22 +6,24 @@ LLM Power Trace Explorer has two complementary modes: a local research dashboard
 
 Reviewed GPU training and inference power traces are published through GitHub Pages:
 
-**[https://leo-hxu.github.io/training-power-trace-explorer/](https://leo-hxu.github.io/training-power-trace-explorer/)**
+**[https://eve123xy.github.io/llm-power-trace-explorer/](https://eve123xy.github.io/llm-power-trace-explorer/)**
 
 The public build is generated from `github-pages/` with `npm run build:pages`. It contains only intentionally public, research-ready canonical exports and clearly labeled synthetic demonstrations; it does not include training logs, Slurm scripts, cache files, source-system paths, or access to the local FastAPI service. The complete scanner and private-data API remain local by design. Published artifacts are served from the configured public data store; see [the public-data guide](docs/google-drive-public-data.md) and [the contributor schema](docs/DATA_SUBMISSION.md).
 
 ## Dataset inventory
 
-The public release contains **302 GPU power traces** (251 training, 51 inference) covering **60 models** and **123 distinct configurations** (workload × model × GPU type × GPU count), with **420.6 h** of wall-clock telemetry and **1639 GPU-hours**. The live, filterable version of these tables is the explorer's [Dataset card](https://leo-hxu.github.io/training-power-trace-explorer/#/dataset).
+The public release contains **2160 GPU power traces** (2109 training, 51 inference) covering **84 models** and **283 distinct configurations** (workload × model × GPU type × GPU count), with **2179.8 h** of wall-clock telemetry and **8676 GPU-hours**. The live, filterable version of these tables is the explorer's [Dataset card](https://eve123xy.github.io/llm-power-trace-explorer/#/dataset).
 
 ### Runs by workload and GPU platform
 
 | Workload | GPU | GPUs / run | Runs | Models | Hours |
 |---|---|---|---|---|---|
-| Training | A100 | 4 | 35 | 16 | 70.0 |
-| Training | H100 | 4 | 52 | 24 | 92.3 |
-| Training | H200 | 4 | 150 | 57 | 212.8 |
-| Training | L40S | 4 | 14 | 10 | 28.0 |
+| Training | A100 | 4 | 523 | 58 | 631.0 |
+| Training | H100 | 4 | 510 | 63 | 567.2 |
+| Training | H200 | 4 | 546 | 68 | 606.8 |
+| Training | L40S | 4 | 514 | 62 | 352.6 |
+| Training | RTX8000 | 4 | 14 | 14 | 3.5 |
+| Training | V100 | 4 | 2 | 2 | 1.2 |
 | Inference | A100 | 1 | 16 | 7 | 3.7 |
 | Inference | A100 | 2 | 2 | 2 | 0.6 |
 | Inference | A100 | 4 | 3 | 3 | 0.7 |
@@ -34,15 +36,21 @@ The public release contains **302 GPU power traces** (251 training, 51 inference
 
 | Workload | Model family | Runs | Models | GPU types |
 |---|---|---|---|---|
-| Training | Gemma | 122 | 14 | A100, H100, H200, L40S |
-| Training | Qwen | 39 | 13 | A100, H200 |
-| Training | Mistral | 36 | 12 | A100, H100, H200 |
-| Training | Llama | 24 | 8 | H200 |
+| Training | Llama | 519 | 9 | A100, H100, H200, L40S |
+| Training | DeepSeek | 490 | 8 | A100, H100, H200, L40S |
+| Training | Qwen | 357 | 19 | A100, H100, H200, L40S, RTX8000, V100 |
+| Training | Gemma | 326 | 14 | A100, H100, H200, L40S |
+| Training | Mistral | 224 | 14 | A100, H100, H200, L40S, RTX8000 |
+| Training | Pythia | 66 | 2 | A100, H100, H200, L40S, RTX8000, V100 |
+| Training | GPT-J | 63 | 2 | A100, H100, H200, L40S, RTX8000 |
+| Training | GPT-NeoX | 44 | 1 | A100, H100, H200, L40S |
 | Training | GPT-2 | 12 | 4 | H200 |
-| Training | DeepSeek | 9 | 3 | H200 |
-| Training | GPT-J | 3 | 1 | H200 |
-| Training | GPT-NeoX | 3 | 1 | H200 |
-| Training | Pythia | 3 | 1 | H200 |
+| Training | BLOOM | 2 | 2 | RTX8000 |
+| Training | Falcon | 2 | 2 | RTX8000 |
+| Training | CodeGen | 1 | 1 | RTX8000 |
+| Training | OPT | 1 | 1 | RTX8000 |
+| Training | RedPajama-INCITE | 1 | 1 | RTX8000 |
+| Training | XGLM | 1 | 1 | RTX8000 |
 | Inference | Qwen | 34 | 7 | A100, H200 |
 | Inference | Llama | 17 | 2 | A100, H100 (Lambda), H200 |
 
@@ -50,6 +58,7 @@ The public release contains **302 GPU power traces** (251 training, 51 inference
 
 | Workload | Source | Runs | Min (min) | Median (min) | Max (min) | Median interval (s) |
 |---|---|---|---|---|---|---|
+| Training | Raw training corpus; downsampled | 1858 | 1.0 | 30.0 | 420.3 | 0.10 |
 | Training | Reviewed training corpus | 159 | 1.1 | 120.1 | 150.0 | 0.10 |
 | Training | Time-limited; downsampled | 92 | 30.0 | 120.0 | 120.4 | 0.10 |
 | Inference | Reviewed inference corpus | 51 | 11.8 | 14.4 | 83.4 | 0.10 |
@@ -58,12 +67,12 @@ The public release contains **302 GPU power traces** (251 training, 51 inference
 
 | Channel | Present | Absent | Not stated |
 |---|---|---|---|
-| Power | 302 | 0 | 0 |
-| GPU utilization | 302 | 0 | 0 |
-| SM clock | 293 | 9 | 0 |
-| Temperature | 60 | 242 | 0 |
-| Memory used | 60 | 242 | 0 |
-| Stage labels | 0 | 210 | 92 |
+| Power | 2160 | 0 | 0 |
+| GPU utilization | 2160 | 0 | 0 |
+| SM clock | 1723 | 437 | 0 |
+| Temperature | 615 | 1545 | 0 |
+| Memory used | 631 | 1529 | 0 |
+| Stage labels | 0 | 2068 | 92 |
 
 Inference demand: 51 of 51 inference runs include a time-binned request series aligned to the power trace; raw per-request event logs are not released.
 
@@ -71,6 +80,7 @@ Inference demand: 51 of 51 inference runs include a time-binned request series a
 
 | Tier | Source | Runs |
 |---|---|---|
+| PASS_LIMITED | Raw training corpus; downsampled | 1858 |
 | PASS_LIMITED | Reviewed training corpus | 37 |
 | PASS_LIMITED | Time-limited; downsampled | 92 |
 | PASS_MAIN | Reviewed inference corpus | 51 |
@@ -101,7 +111,7 @@ The hosted runtime uses an R2 binding named `UPLOADS` for the source files and a
 On the project host:
 
 ```bash
-cd training-power-trace-explorer
+cd llm-power-trace-explorer
 ./run_app.sh
 ```
 

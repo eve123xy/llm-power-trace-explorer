@@ -48,7 +48,7 @@ print(f"The public release contains **{len(runs)} GPU power traces** "
       f"covering **{len(models)} models** and **{len(configs)} distinct configurations** "
       f"(workload × model × GPU type × GPU count), with **{total_h:.1f} h** of wall-clock telemetry "
       f"and **{gpu_h:.0f} GPU-hours**. The live, filterable version of these tables is the explorer's "
-      f"[Dataset card](https://leo-hxu.github.io/training-power-trace-explorer/#/dataset).\n")
+      f"[Dataset card](https://eve123xy.github.io/llm-power-trace-explorer/#/dataset).\n")
 
 print("### Runs by workload and GPU platform\n")
 groups = defaultdict(list)

@@ -7,7 +7,7 @@ import { InferenceRequestTimeline } from "./inference-request-timeline";
 import { DatasetCard, iidSplit, oodSplit, SPLIT_VERSION } from "./dataset-card";
 import { loadCatalog, loadRun, publicArtifactUrl, type InferenceRequestTimelinePoint, type PublicRun, type PublicRunDetail } from "./public-data";
 
-const REPOSITORY_URL = "https://github.com/Leo-hxu/training-power-trace-explorer";
+const REPOSITORY_URL = "https://github.com/eve123xy/llm-power-trace-explorer";
 const COLLECTION_URL = "https://anonymous.4open.science/r/data-collection-0866/README.md";
 
 function isSynthetic(run: Pick<Run, "source_family" | "quality_status">) {

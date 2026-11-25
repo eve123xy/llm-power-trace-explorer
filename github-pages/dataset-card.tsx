@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import type { PublicRun } from "./public-data";
 
-const REPOSITORY_URL = "https://github.com/Leo-hxu/training-power-trace-explorer";
+const REPOSITORY_URL = "https://github.com/eve123xy/llm-power-trace-explorer";
 const COLLECTION_URL = "https://anonymous.4open.science/r/data-collection-0866/README.md";
 export const SPLIT_VERSION = "v1";
 

@@ -8,7 +8,7 @@ time from Google Drive; no JSON or CSV trace data is deployed with the site.
 1. Create a Google Cloud project and enable **Google Drive API**.
 2. Create a browser API key restricted to:
    - API restriction: Google Drive API
-   - Website restriction: `https://leo-hxu.github.io/*`
+   - Website restriction: `https://eve123xy.github.io/*`
 3. Create an empty Google Drive folder for the public dataset. The migration
    script will add `runs`, `metadata`, and `raw` subfolders.
 4. Obtain a short-lived OAuth access token with Google Drive write permission.
