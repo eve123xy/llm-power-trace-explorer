@@ -8,7 +8,7 @@ import { DatasetCard, iidSplit, oodSplit, SPLIT_VERSION } from "./dataset-card";
 import { loadCatalog, loadRun, publicArtifactUrl, type InferenceRequestTimelinePoint, type PublicRun, type PublicRunDetail } from "./public-data";
 
 const REPOSITORY_URL = "https://github.com/eve123xy/llm-power-trace-explorer";
-const COLLECTION_URL = "https://anonymous.4open.science/r/data-collection-0866/README.md";
+const COLLECTION_URL = "https://github.com/eve123xy/data-collection";
 
 function isSynthetic(run: Pick<Run, "source_family" | "quality_status">) {
   return run.source_family === "Synthetic showcase" || run.quality_status === "DEMO_SYNTHETIC";

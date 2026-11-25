@@ -93,7 +93,7 @@ _Regenerate with `python scripts/catalog_inventory.py <catalog.json>`._
 ## License
 
 - **Data** — the GPU power traces and associated run metadata (the published catalog, trace bundles, request timelines, and derived CSV downloads) — are released under [Creative Commons Attribution 4.0 International (CC BY 4.0)](LICENSE-DATA). You may share and adapt the data for any purpose, including commercially, provided you give appropriate credit and indicate if changes were made.
-- **Code** — the profiling, collection, and analysis code, including this explorer — is released under the [Apache License 2.0](LICENSE). The data-collection scripts are published separately in the [data-collection repository](https://anonymous.4open.science/r/data-collection-0866/README.md) under the same license.
+- **Code** — the profiling, collection, and analysis code, including this explorer — is released under the [Apache License 2.0](LICENSE). The data-collection scripts are published separately in the [data-collection repository](https://github.com/eve123xy/data-collection) under the same license.
 
 ## Community submissions
 
