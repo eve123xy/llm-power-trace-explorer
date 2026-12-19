@@ -6,6 +6,8 @@ export type PublicRun = Run & {
   /** Shared Drive file holding several runs as {entry: PublicRunDetail}. */
   display_bundle_file_id?: string;
   display_bundle_entry?: string;
+  /** Bundle referenced by file name; resolved to an ID by listing the Drive data folder. */
+  display_bundle_name?: string;
   /** Optional downloadable artifacts. Compact public records embed this data in run_json_file_id. */
   raw_csv_file_id?: string | null;
   metadata_json_file_id?: string | null;
@@ -33,6 +35,7 @@ export type PublicRunDetail = {
 type DriveConfiguration = {
   apiKey: string;
   catalogFileId: string;
+  folderId: string | null;
 };
 
 function driveConfiguration(): DriveConfiguration {
@@ -41,7 +44,8 @@ function driveConfiguration(): DriveConfiguration {
   if (!apiKey || !catalogFileId) {
     throw new Error("This deployment is missing its Google Drive public-data configuration.");
   }
-  return { apiKey, catalogFileId };
+  const folderId = import.meta.env.VITE_GOOGLE_DRIVE_FOLDER_ID?.trim() || null;
+  return { apiKey, catalogFileId, folderId };
 }
 
 function googleDriveContentUrl(fileId: string) {
@@ -58,8 +62,63 @@ async function loadJson<T>(fileId: string, signal?: AbortSignal): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export const loadCatalog = (signal?: AbortSignal) =>
-  loadJson<PublicRun[]>(driveConfiguration().catalogFileId, signal);
+type DriveFile = { id: string; name: string; mimeType: string };
+
+/** Every file under the data folder, subfolders included, so dropped-in folders are picked up. */
+async function listFolder(folderId: string, signal?: AbortSignal): Promise<DriveFile[]> {
+  const { apiKey } = driveConfiguration();
+  const files: DriveFile[] = [];
+  let pageToken = "";
+  do {
+    const url = new URL("https://www.googleapis.com/drive/v3/files");
+    url.searchParams.set("q", `'${folderId}' in parents and trashed=false`);
+    url.searchParams.set("pageSize", "1000");
+    url.searchParams.set("fields", "nextPageToken,files(id,name,mimeType)");
+    url.searchParams.set("key", apiKey);
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error(`Google Drive folder listing failed (${response.status})`);
+    const page = await response.json() as { files: DriveFile[]; nextPageToken?: string };
+    for (const file of page.files) {
+      if (file.mimeType === "application/vnd.google-apps.folder") files.push(...await listFolder(file.id, signal));
+      else files.push(file);
+    }
+    pageToken = page.nextPageToken ?? "";
+  } while (pageToken);
+  return files;
+}
+
+/**
+ * The main catalog plus any `catalog-*.json` found in the data folder. Extra catalogs name their
+ * bundles by file name (display_bundle_name), so new data goes live by dropping files into Drive.
+ */
+export async function loadCatalog(signal?: AbortSignal): Promise<PublicRun[]> {
+  const { catalogFileId, folderId } = driveConfiguration();
+  const main = await loadJson<PublicRun[]>(catalogFileId, signal);
+  if (!folderId) return main;
+  let files: DriveFile[];
+  try {
+    files = await listFolder(folderId, signal);
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    console.warn("Additional catalogs unavailable:", error);
+    return main;
+  }
+  const idByName = new Map(files.map((file) => [file.name.replace(//g, "").trim(), file.id]));
+  const extras = files.filter((file) => /^catalog-.+\.json$/i.test(file.name.trim()) && file.id !== catalogFileId);
+  const seen = new Set(main.map((run) => run.run_id));
+  const merged = [...main];
+  for (const file of extras) {
+    const runs = await loadJson<PublicRun[]>(file.id, signal).catch(() => []);
+    for (const run of runs) {
+      const bundleId = run.display_bundle_file_id ?? (run.display_bundle_name ? idByName.get(run.display_bundle_name) : undefined);
+      if (seen.has(run.run_id) || !bundleId) continue;
+      seen.add(run.run_id);
+      merged.push({ ...run, display_bundle_file_id: bundleId });
+    }
+  }
+  return merged;
+}
 
 const bundleCache = new Map<string, Promise<Record<string, PublicRunDetail>>>();
 

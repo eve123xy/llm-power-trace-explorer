@@ -37,6 +37,7 @@ jobs:
           # key must be restricted to this GitHub Pages referrer in Google Cloud.
           VITE_GOOGLE_DRIVE_API_KEY: ${{ vars.GOOGLE_DRIVE_API_KEY }}
           VITE_GOOGLE_DRIVE_CATALOG_FILE_ID: ${{ vars.GOOGLE_DRIVE_CATALOG_FILE_ID }}
+          VITE_GOOGLE_DRIVE_FOLDER_ID: ${{ vars.GOOGLE_DRIVE_FOLDER_ID || '1WbsRbr5ZzT5LR2wU8SL0PH2Bce1ZqdMh' }}
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
