@@ -5,7 +5,7 @@ import { withComputedTotalPower } from "../app/lib/power-series";
 import type { Run, Sample } from "../app/lib/types";
 import { InferenceRequestTimeline } from "./inference-request-timeline";
 import { DatasetCard, iidSplit, oodSplit, SPLIT_VERSION } from "./dataset-card";
-import { loadCatalog, loadRun, publicArtifactUrl, type InferenceRequestTimelinePoint, type PublicRun, type PublicRunDetail } from "./public-data";
+import { loadExtraCatalogs, loadMainCatalog, loadRun, publicArtifactUrl, type InferenceRequestTimelinePoint, type PublicRun, type PublicRunDetail } from "./public-data";
 
 const REPOSITORY_URL = "https://github.com/eve123xy/llm-power-trace-explorer";
 const COLLECTION_URL = "https://github.com/eve123xy/data-collection";
@@ -137,6 +137,8 @@ function hasTimelineField(timeline: InferenceRequestTimelinePoint[] | undefined,
 
 const workloadTypes = ["Training", "Inference"];
 
+const CATALOG_PAGE_SIZE = 100;
+
 function Home({ catalog }: { catalog: PublicRun[] }) {
   const [search, setSearch] = useState("");
   const [workload, setWorkload] = useState("Training");
@@ -153,12 +155,19 @@ function Home({ catalog }: { catalog: PublicRun[] }) {
   const [arrivalRate, setArrivalRate] = useState("All");
   const inferenceView = workload === "Inference";
 
+  const [page, setPage] = useState(1);
+  const optionCache = useMemo(() => new Map<string, string[]>(), [catalog]);
+  const inferenceRuns = useMemo(() => catalog.filter((run) => workloadLabel(run) === "Inference"), [catalog]);
+  function distinct(key: string, runs: PublicRun[], pick: (run: PublicRun) => unknown) {
+    let values = optionCache.get(key);
+    if (!values) {
+      values = Array.from(new Set(runs.map(pick).filter((value) => value !== undefined && value !== null && value !== "").map(String))).sort();
+      optionCache.set(key, values);
+    }
+    return values;
+  }
   function options(field: keyof Run, inferenceOnly = false) {
-    return Array.from(new Set(catalog
-      .filter((run) => !inferenceOnly || workloadLabel(run) === "Inference")
-      .map((run) => run[field])
-      .filter((value) => value !== undefined && value !== null && value !== "")
-      .map(String))).sort();
+    return distinct(`${String(field)}:${inferenceOnly}`, inferenceOnly ? inferenceRuns : catalog, (run) => run[field]);
   }
 
   const runs = useMemo(() => catalog.filter((run) => {
@@ -181,6 +190,10 @@ function Home({ catalog }: { catalog: PublicRun[] }) {
     return matchesSearch && matchesWorkload && (inferenceView ? matchesInference : matchesTraining);
   }), [arrivalPattern, arrivalRate, catalog, gpu, gpuFrequency, inFlightRequests, inferenceView, kvCacheQuantization, method, model, quality, search, tensorParallel, weightQuantization, workload]);
 
+  useEffect(() => setPage(1), [runs]);
+  const pages = Math.max(1, Math.ceil(runs.length / CATALOG_PAGE_SIZE));
+  const pageRuns = runs.slice((page - 1) * CATALOG_PAGE_SIZE, page * CATALOG_PAGE_SIZE);
+
   function clear() {
     setSearch(""); setWorkload("Training"); setGpu("All"); setModel("All"); setMethod("All"); setQuality("All");
     setTensorParallel("All"); setKvCacheQuantization("All"); setWeightQuantization("All"); setGpuFrequency("All");
@@ -191,22 +204,22 @@ function Home({ catalog }: { catalog: PublicRun[] }) {
     setTensorParallel("All"); setKvCacheQuantization("All"); setWeightQuantization("All"); setGpuFrequency("All");
     setInFlightRequests("All"); setArrivalPattern("All"); setArrivalRate("All");
   }
-  const publishedWorkloads = Array.from(new Set(catalog.map(workloadLabel))).sort();
+  const publishedWorkloads = distinct("workload", catalog, workloadLabel);
   const filterSpecs: [string, string, (value: string) => void, string[]][] = inferenceView
     ? [
-        ["Model", model, setModel, Array.from(new Set(catalog.filter((run) => workloadLabel(run) === "Inference").map(modelLabel))).sort()],
+        ["Model", model, setModel, distinct("model:inference", inferenceRuns, modelLabel)],
         ["GPU", gpu, setGpu, options("gpu_type", true)],
         ["TP number", tensorParallel, setTensorParallel, options("tensor_parallel_size", true)],
         ["KV cache quantization", kvCacheQuantization, setKvCacheQuantization, options("kv_cache_quantization", true)],
         ["Model weight quantization", weightQuantization, setWeightQuantization, options("model_weight_quantization", true)],
         ["GPU frequency", gpuFrequency, setGpuFrequency, options("gpu_frequency_mhz", true)],
-        ["In-flight requests / concurrency", inFlightRequests, setInFlightRequests, Array.from(new Set(catalog.filter((run) => workloadLabel(run) === "Inference").map((run) => run.in_flight_requests ?? run.concurrency).filter((value) => value !== undefined && value !== null && value !== "").map(String))).sort()],
+        ["In-flight requests / concurrency", inFlightRequests, setInFlightRequests, distinct("inflight", inferenceRuns, (run) => run.in_flight_requests ?? run.concurrency)],
         ["Arrival pattern", arrivalPattern, setArrivalPattern, options("arrival_pattern", true)],
-        ["Arrival rate", arrivalRate, setArrivalRate, Array.from(new Set(catalog.filter((run) => workloadLabel(run) === "Inference").map((run) => run.arrival_rate_label ?? run.arrival_rate_rps).filter((value) => value !== undefined && value !== null && value !== "").map(String))).sort()],
+        ["Arrival rate", arrivalRate, setArrivalRate, distinct("arrival-rate", inferenceRuns, (run) => run.arrival_rate_label ?? run.arrival_rate_rps)],
       ]
     : [
         ["GPU type", gpu, setGpu, options("gpu_type")],
-        ["Model", model, setModel, Array.from(new Set(catalog.map(modelLabel))).sort()],
+        ["Model", model, setModel, distinct("model:all", catalog, modelLabel)],
         ["Execution method", method, setMethod, options("method")],
         ["Quality status", quality, setQuality, options("quality_status")],
       ];
@@ -249,19 +262,20 @@ function Home({ catalog }: { catalog: PublicRun[] }) {
             <table className="trace-table">
               {inferenceView ? <>
                 <thead><tr><th>Run ID</th><th>Workload</th><th>Source</th><th>Model</th><th>GPU</th><th>TP</th><th>KV Cache</th><th>Weight Quant.</th><th>GPU Frequency</th><th>In-flight</th><th>Arrival Pattern</th><th>Arrival Rate</th><th>Duration</th><th>Mean Power</th><th>P99 Power</th><th>Energy</th><th>Quality</th><th /></tr></thead>
-                <tbody>{runs.map((run) => <tr key={run.run_id} onClick={() => { window.location.hash = `/runs/${run.run_id}`; }} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter") window.location.hash = `/runs/${run.run_id}`; }}>
+                <tbody>{pageRuns.map((run) => <tr key={run.run_id} onClick={() => { window.location.hash = `/runs/${run.run_id}`; }} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter") window.location.hash = `/runs/${run.run_id}`; }}>
                   <td><strong className="run-id">{run.run_id}</strong><small>canonical_power_trace.csv</small></td>
                   <td>{workloadLabel(run)}</td><td><span className="source-chip">{run.source_family}</span></td><td>{modelLabel(run)}</td><td>{run.gpu_type}</td><td>{run.tensor_parallel_size ?? "Not found"}</td><td>{run.kv_cache_quantization ?? "Not found"}</td><td>{run.model_weight_quantization ?? "Not found"}</td><td>{run.gpu_frequency_mhz != null ? `${run.gpu_frequency_mhz} MHz` : "Not found"}</td><td>{run.in_flight_requests ?? run.concurrency ?? "Not found"}</td><td>{run.arrival_pattern ?? "Not found"}</td><td>{run.arrival_rate_label ?? (run.arrival_rate_rps != null ? `${run.arrival_rate_rps} req/s` : "Not found")}</td><td>{fmtSeconds(run.duration_observed_s)}</td><td><FormatValue value={run.mean_total_power_w} suffix=" W" /></td><td><FormatValue value={run.p99_total_power_w} suffix=" W" /></td><td><FormatValue value={run.total_energy_wh} suffix=" Wh" digits={2} /></td><td><QualityBadge status={run.quality_status} /></td><td><span className="row-arrow">→</span></td>
                 </tr>)}</tbody>
               </> : <>
                 <thead><tr><th>Run ID</th><th>Workload</th><th>Source</th><th>Model</th><th>Method</th><th>GPU</th><th>GPU Count</th><th>Seq Len</th><th>Microbatch</th><th>Grad Accum</th><th>Duration</th><th>Median Δt</th><th>Mean Power</th><th>P99 Power</th><th>R99 Up 1s</th><th>Energy</th><th>Quality</th><th /></tr></thead>
-                <tbody>{runs.map((run) => <tr key={run.run_id} onClick={() => { window.location.hash = `/runs/${run.run_id}`; }} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter") window.location.hash = `/runs/${run.run_id}`; }}>
+                <tbody>{pageRuns.map((run) => <tr key={run.run_id} onClick={() => { window.location.hash = `/runs/${run.run_id}`; }} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter") window.location.hash = `/runs/${run.run_id}`; }}>
                   <td><strong className="run-id">{run.run_id}</strong><small>canonical_power_trace.csv</small></td>
                   <td>{workloadLabel(run)}</td><td><span className="source-chip">{run.source_family}</span></td><td>{modelLabel(run)}</td><td>{run.method}</td><td>{run.gpu_type}</td><td>{run.gpu_count}</td><td>{run.sequence_length}</td><td>{run.microbatch_size}</td><td>{run.grad_accum_steps}</td><td>{fmtSeconds(run.duration_observed_s)}</td><td><FormatValue value={run.sampling_interval_observed_median_s} suffix=" s" digits={3} /></td><td><FormatValue value={run.mean_total_power_w} suffix=" W" /></td><td><FormatValue value={run.p99_total_power_w} suffix=" W" /></td><td><FormatValue value={run.ramp_up_p99_1s_w_per_s} suffix=" W/s" /></td><td><FormatValue value={run.total_energy_wh} suffix=" Wh" digits={2} /></td><td><QualityBadge status={run.quality_status} /></td><td><span className="row-arrow">→</span></td>
                 </tr>)}</tbody>
               </>}
             </table>
           </div>
+          {pages > 1 ? <div className="pagination"><button onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1}>‹ Previous</button><span>Page <strong>{page}</strong> of <strong>{pages}</strong></span><button onClick={() => setPage(Math.min(pages, page + 1))} disabled={page === pages}>Next ›</button></div> : null}
           <div className="table-footer"><span>Every trace is reviewed public data or explicitly labeled synthetic.</span><span>Open a run to zoom, pan, and inspect telemetry.</span></div>
         </section>
       </main>
@@ -465,7 +479,13 @@ export function StaticDemoApp() {
   const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    loadCatalog(controller.signal).then(setCatalog).catch((reason) => {
+    loadMainCatalog(controller.signal).then((main) => {
+      setCatalog(main);
+      // Runs dropped into the Drive folder later are merged in the background; the page never waits on Drive.
+      loadExtraCatalogs(main, controller.signal)
+        .then((added) => { if (added.length) setCatalog([...main, ...added]); })
+        .catch((reason) => { if (reason.name !== "AbortError") console.warn("Additional catalogs unavailable:", reason); });
+    }).catch((reason) => {
       if (reason.name !== "AbortError") setError(reason instanceof Error ? reason.message : "Unable to load catalog");
     });
     return () => controller.abort();

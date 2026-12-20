@@ -94,7 +94,7 @@ async function listFolder(folderId: string, signal?: AbortSignal): Promise<Drive
  * folder is merged on top. Extra catalogs name their bundles by file name (display_bundle_name), so
  * new data goes live by dropping files into Drive.
  */
-async function loadMainCatalog(signal?: AbortSignal): Promise<PublicRun[]> {
+export async function loadMainCatalog(signal?: AbortSignal): Promise<PublicRun[]> {
   try {
     const response = await fetch(`${import.meta.env.BASE_URL}catalog.json`, { signal });
     if (response.ok) return await response.json() as PublicRun[];
@@ -104,32 +104,30 @@ async function loadMainCatalog(signal?: AbortSignal): Promise<PublicRun[]> {
   return loadJson<PublicRun[]>(driveConfiguration().catalogFileId, signal);
 }
 
-export async function loadCatalog(signal?: AbortSignal): Promise<PublicRun[]> {
+/** Drive catalogs whose runs are already in the catalog served with the site. */
+const MERGED_INTO_SITE_CATALOG = new Set(["catalog-inference.json"]);
+
+/** Runs from `catalog-*.json` files dropped into the Drive folder that the main catalog lacks. */
+export async function loadExtraCatalogs(main: PublicRun[], signal?: AbortSignal): Promise<PublicRun[]> {
   const { catalogFileId, folderId } = driveConfiguration();
-  const main = await loadMainCatalog(signal);
-  if (!folderId) return main;
-  let files: DriveFile[];
-  try {
-    files = await listFolder(folderId, signal);
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    console.warn("Additional catalogs unavailable:", error);
-    return main;
-  }
-  const idByName = new Map(files.map((file) => [file.name.replace(//g, "").trim(), file.id]));
-  const extras = files.filter((file) => /^catalog-.+\.json$/i.test(file.name.trim()) && file.id !== catalogFileId);
+  if (!folderId) return [];
+  const files = await listFolder(folderId, signal);
+  const clean = (name: string) => name.replace(//g, "").trim();
+  const idByName = new Map(files.map((file) => [clean(file.name), file.id]));
+  const extras = files.filter((file) => /^catalog-.+\.json$/i.test(clean(file.name))
+    && !MERGED_INTO_SITE_CATALOG.has(clean(file.name)) && file.id !== catalogFileId);
   const seen = new Set(main.map((run) => run.run_id));
-  const merged = [...main];
+  const added: PublicRun[] = [];
   for (const file of extras) {
     const runs = await loadJson<PublicRun[]>(file.id, signal).catch(() => []);
     for (const run of runs) {
       const bundleId = run.display_bundle_file_id ?? (run.display_bundle_name ? idByName.get(run.display_bundle_name) : undefined);
       if (seen.has(run.run_id) || !bundleId) continue;
       seen.add(run.run_id);
-      merged.push({ ...run, display_bundle_file_id: bundleId });
+      added.push({ ...run, display_bundle_file_id: bundleId });
     }
   }
-  return merged;
+  return added;
 }
 
 const bundleCache = new Map<string, Promise<Record<string, PublicRunDetail>>>();
