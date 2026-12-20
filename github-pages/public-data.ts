@@ -89,12 +89,24 @@ async function listFolder(folderId: string, signal?: AbortSignal): Promise<Drive
 }
 
 /**
- * The main catalog plus any `catalog-*.json` found in the data folder. Extra catalogs name their
- * bundles by file name (display_bundle_name), so new data goes live by dropping files into Drive.
+ * The run catalog is served with the site (metadata only), so the explorer opens even when Google
+ * Drive throttles downloads; the Drive copy is the fallback. Any `catalog-*.json` found in the data
+ * folder is merged on top. Extra catalogs name their bundles by file name (display_bundle_name), so
+ * new data goes live by dropping files into Drive.
  */
+async function loadMainCatalog(signal?: AbortSignal): Promise<PublicRun[]> {
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}catalog.json`, { signal });
+    if (response.ok) return await response.json() as PublicRun[];
+  } catch (error) {
+    if (signal?.aborted) throw error;
+  }
+  return loadJson<PublicRun[]>(driveConfiguration().catalogFileId, signal);
+}
+
 export async function loadCatalog(signal?: AbortSignal): Promise<PublicRun[]> {
   const { catalogFileId, folderId } = driveConfiguration();
-  const main = await loadJson<PublicRun[]>(catalogFileId, signal);
+  const main = await loadMainCatalog(signal);
   if (!folderId) return main;
   let files: DriveFile[];
   try {
